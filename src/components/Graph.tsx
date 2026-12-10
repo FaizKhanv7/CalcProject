@@ -1,353 +1,169 @@
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { niceStep, piLabel, fmtShort, type Fn } from '../math/numeric';
+import type { TargetedPointerEvent } from 'preact';
+import { useEffect, useId, useMemo, useRef, useState } from 'preact/hooks';
+import { xBounds } from '../math/quintic';
+import { fmtShort, type Fn } from '../math/numeric';
 
 export interface Series {
   id: string;
+  label: string;
   fn: Fn;
   color: string;
-  width?: number;
   dash?: string;
-  opacity?: number;
 }
 
-export interface GraphPoint {
-  x: number;
-  y: number;
-  kind: 'max' | 'min' | 'inflection' | 'flat' | 'plain';
-  color?: string;
-  label?: string;
-}
+const yMin = -15;
+const yMax = 20;
+const [xMin, xMax] = xBounds;
+const xTicks = [-1.5, -1, -0.5, 0, 0.5, 1, 1.5];
+const yTicks = [-15, -10, -5, 0, 5, 10, 15, 20];
+const tooltipHeight = 24;
+const tooltipPadding = 6;
 
-export interface Scale {
-  sx: (x: number) => number;
-  sy: (y: number) => number;
-  ix: (px: number) => number;
-  iy: (py: number) => number;
-  w: number;
-  h: number;
-  plot: { l: number; r: number; t: number; b: number };
-  xDomain: [number, number];
-  yDomain: [number, number];
-}
-
-interface Props {
-  xDomain: [number, number];
-  yDomain: [number, number];
-  height?: number;
-  series: Series[];
-  points?: GraphPoint[];
-  vLines?: { x: number; color?: string }[];
-  marker?: number | null;
-  markerSeries?: string[]; // ids of series that get a dot at the marker
-  piTicks?: boolean;
-  /** Drag behaviour: scrub moves the marker, pan moves the view. */
-  mode?: 'scrub' | 'pan' | 'none';
-  onPick?: (x: number) => void;
-  onView?: (x: [number, number], y: [number, number]) => void;
-  shade?: [number, number] | null;
-  overlay?: (s: Scale) => ReactNode;
-  corner?: ReactNode;
-  ariaLabel: string;
-  compact?: boolean;
-}
-
-export default function Graph({
-  xDomain,
-  yDomain,
-  height = 260,
-  series,
-  points = [],
-  vLines = [],
-  marker = null,
-  markerSeries,
-  piTicks,
-  mode = 'none',
-  onPick,
-  onView,
-  shade,
-  overlay,
-  corner,
-  ariaLabel,
-  compact,
-}: Props) {
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const [w, setW] = useState(640);
-  const clipId = useId().replace(/:/g, '');
+export default function Graph({ series, label }: { series: readonly Series[]; label: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(720);
+  const [x, setX] = useState<number | null>(null);
+  const [keyboard, setKeyboard] = useState(false);
+  const descriptionId = useId();
+  const clipId = useId();
 
   useEffect(() => {
-    const el = wrapRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver((entries) => {
-      const cw = entries[0].contentRect.width;
-      if (cw > 0) setW(Math.round(cw));
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
+    const element = ref.current;
+    if (!element) return;
+    const observer = new ResizeObserver(([entry]) => setWidth(Math.round(entry.contentRect.width)));
+    observer.observe(element);
+    return () => observer.disconnect();
   }, []);
 
-  const h = height;
-  const plot = { l: compact ? 34 : 44, r: 12, t: 12, b: 26 };
-  const pw = Math.max(10, w - plot.l - plot.r);
-  const ph = Math.max(10, h - plot.t - plot.b);
-  const [x0, x1] = xDomain;
-  const [y0, y1] = yDomain;
+  const height = Math.min(430, Math.max(290, Math.round(width * 0.52)));
+  const left = 42;
+  const right = width - 22;
+  const top = 29;
+  const bottom = height - 34;
+  const plotWidth = Math.max(1, right - left);
+  const plotHeight = bottom - top;
 
-  const scale: Scale = useMemo(() => {
-    const sx = (x: number) => plot.l + ((x - x0) / (x1 - x0)) * pw;
-    const sy = (y: number) => plot.t + (1 - (y - y0) / (y1 - y0)) * ph;
-    const ix = (px: number) => x0 + ((px - plot.l) / pw) * (x1 - x0);
-    const iy = (py: number) => y0 + (1 - (py - plot.t) / ph) * (y1 - y0);
-    return { sx, sy, ix, iy, w, h, plot, xDomain, yDomain };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [x0, x1, y0, y1, w, h, pw, ph]);
-
-  const { sx, sy } = scale;
-
-  // ----- ticks -----
-  const xTicks = useMemo(() => {
-    const out: { v: number; label: string }[] = [];
-    if (piTicks) {
-      const step = (x1 - x0) / (Math.PI / 2) > 10 ? Math.PI : Math.PI / 2;
-      for (let v = Math.ceil(x0 / step) * step; v <= x1 + 1e-9; v += step)
-        out.push({ v, label: piLabel(v) });
-    } else {
-      const step = niceStep(x1 - x0, Math.max(3, Math.floor(pw / 70)));
-      for (let v = Math.ceil(x0 / step) * step; v <= x1 + 1e-9; v += step)
-        out.push({ v, label: fmtShort(Math.abs(v) < 1e-10 ? 0 : v, 3) });
-    }
-    return out;
-  }, [x0, x1, pw, piTicks]);
-
-  const yTicks = useMemo(() => {
-    const out: { v: number; label: string }[] = [];
-    const step = niceStep(y1 - y0, Math.max(2, Math.floor(ph / 42)));
-    for (let v = Math.ceil(y0 / step) * step; v <= y1 + 1e-9; v += step)
-      out.push({ v, label: fmtShort(Math.abs(v) < 1e-10 ? 0 : v, 3) });
-    return out;
-  }, [y0, y1, ph]);
-
-  // ----- curve paths -----
-  const paths = useMemo(() => {
-    const n = Math.min(1600, Math.max(200, Math.round(pw * 1.5)));
-    const span = y1 - y0;
-    const lo = y0 - span * 4;
-    const hi = y1 + span * 4;
-    return series.map((s) => {
-      let d = '';
-      let pen = false;
-      for (let i = 0; i <= n; i++) {
-        const x = x0 + ((x1 - x0) * i) / n;
-        const y = s.fn(x);
-        if (!Number.isFinite(y)) {
-          pen = false;
-          continue;
-        }
-        const yc = Math.min(hi, Math.max(lo, y));
-        d += `${pen ? 'L' : 'M'}${sx(x).toFixed(2)},${sy(yc).toFixed(2)}`;
-        pen = true;
+  const geometry = useMemo(() => {
+    const sx = (v: number) => left + (v - xMin) / (xMax - xMin) * plotWidth;
+    const sy = (v: number) => top + (yMax - v) / (yMax - yMin) * plotHeight;
+    const paths = series.map((curve) => {
+      let path = '';
+      const samples = Math.max(260, Math.ceil(plotWidth));
+      for (let i = 0; i <= samples; i++) {
+        const value = xMin + (xMax - xMin) * i / samples;
+        path += (i ? 'L' : 'M') + sx(value).toFixed(2) + ',' + sy(curve.fn(value)).toFixed(2);
       }
-      return { ...s, d };
+      return path;
     });
-  }, [series, x0, x1, y0, y1, pw, sx, sy]);
+    return { sx, sy, paths };
+  }, [series, plotWidth, plotHeight]);
+  const { sx, sy, paths } = geometry;
 
-  // ----- pointer handling -----
-  const drag = useRef<{ px: number; py: number; xd: [number, number]; yd: [number, number]; moved: boolean } | null>(
-    null,
-  );
-
-  const localX = (e: React.PointerEvent) => {
-    const r = (e.currentTarget as SVGSVGElement).getBoundingClientRect();
-    return { px: e.clientX - r.left, py: e.clientY - r.top };
+  const trace = (event: TargetedPointerEvent<SVGSVGElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    const px = (event.clientX - box.left) * width / box.width;
+    const py = (event.clientY - box.top) * height / box.height;
+    setKeyboard(false);
+    setX(px >= left && px <= right && py >= top && py <= bottom
+      ? xMin + (px - left) * (xMax - xMin) / plotWidth
+      : null);
   };
 
-  const onDown = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (mode === 'none') return;
-    const { px, py } = localX(e);
-    drag.current = { px, py, xd: [x0, x1], yd: [y0, y1], moved: false };
-    (e.currentTarget as SVGSVGElement).setPointerCapture(e.pointerId);
-    if (mode === 'scrub' && onPick) onPick(scale.ix(px));
-  };
-  const onMove = (e: React.PointerEvent<SVGSVGElement>) => {
-    const st = drag.current;
-    if (!st) return;
-    const { px, py } = localX(e);
-    if (Math.abs(px - st.px) + Math.abs(py - st.py) > 3) st.moved = true;
-    if (mode === 'scrub' && onPick) {
-      onPick(scale.ix(px));
-    } else if (mode === 'pan' && onView) {
-      const dx = ((px - st.px) / pw) * (st.xd[1] - st.xd[0]);
-      const dy = ((py - st.py) / ph) * (st.yd[1] - st.yd[0]);
-      onView([st.xd[0] - dx, st.xd[1] - dx], [st.yd[0] + dy, st.yd[1] + dy]);
-    }
-  };
-  const onUp = (e: React.PointerEvent<SVGSVGElement>) => {
-    const st = drag.current;
-    drag.current = null;
-    if (st && !st.moved && mode === 'pan' && onPick) onPick(scale.ix(localX(e).px));
-  };
+  const values = x === null ? [] : series.map((curve) => ({ ...curve, value: curve.fn(x) }));
+  const marker = x === null ? null : sx(x);
+  const traceLabelWidth = 86;
+  const traceLabelLeft = marker === null ? 0 : Math.max(left, Math.min(right - traceLabelWidth, marker - traceLabelWidth / 2));
+  const visible = values
+    .filter(({ value }) => value >= yMin && value <= yMax)
+    .map((curve) => ({ ...curve, y: sy(curve.value), top: 0 }))
+    .sort((a, b) => a.y - b.y);
 
-  const inX = (x: number) => x >= x0 && x <= x1;
-  const inY = (y: number) => y >= y0 && y <= y1;
+  // Pack labels from top to bottom, then move the stack back into the plot if needed.
+  for (let i = 0; i < visible.length; i++) {
+    const minTop = i ? visible[i - 1].top + tooltipHeight + tooltipPadding : top;
+    visible[i].top = Math.max(visible[i].y - tooltipHeight - tooltipPadding, minTop);
+  }
+  for (let i = visible.length - 1; i >= 0; i--) {
+    const maxTop = i === visible.length - 1 ? bottom - tooltipHeight : visible[i + 1].top - tooltipHeight - tooltipPadding;
+    visible[i].top = Math.min(visible[i].top, maxTop);
+  }
 
   return (
-    <div ref={wrapRef} className={`graph ${mode !== 'none' ? `graph--${mode}` : ''}`}>
-      {corner && <div className="graph__corner">{corner}</div>}
+    <div
+      ref={ref}
+      className="graph"
+      role="group"
+      aria-label={label}
+      aria-describedby={descriptionId}
+      tabIndex={0}
+      onFocus={(event) => {
+        if (event.currentTarget.matches(':focus-visible')) {
+          setKeyboard(true);
+          setX((current) => current ?? 0);
+        }
+      }}
+      onBlur={() => { setKeyboard(false); setX(null); }}
+      onKeyDown={(event) => {
+        const key = event.key;
+        if (key === 'Escape') { setX(null); return; }
+        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(key)) return;
+        event.preventDefault();
+        const step = event.shiftKey ? 0.25 : 0.025;
+        const next = key === 'Home' ? xMin : key === 'End' ? xMax : (x ?? 0) + (key === 'ArrowLeft' ? -step : step);
+        setKeyboard(true);
+        setX(Math.max(xMin, Math.min(xMax, next)));
+      }}
+    >
+      <p className="sr-only" id={descriptionId}>Use the left and right arrow keys to trace the curves, or tap the graph.</p>
+      <div className="sr-only" role="status">
+        {keyboard && x !== null && 'x = ' + fmtShort(x, 3) + '. ' + values.map(({ label: name, value }) => name + ' = ' + fmtShort(value, 3)).join('; ')}
+      </div>
       <svg
-        width={w}
-        height={h}
-        viewBox={`0 0 ${w} ${h}`}
-        role="img"
-        aria-label={ariaLabel}
-        onPointerDown={onDown}
-        onPointerMove={onMove}
-        onPointerUp={onUp}
-        onPointerCancel={() => (drag.current = null)}
+        viewBox={'0 0 ' + width + ' ' + height}
+        width={width}
+        height={height}
+        aria-hidden="true"
+        onPointerMove={(event) => { if (event.pointerType !== 'touch') trace(event); }}
+        onPointerDown={(event) => { if (event.pointerType === 'touch') trace(event); }}
+        onPointerLeave={(event) => { if (event.pointerType !== 'touch') setX(null); }}
       >
-        <defs>
-          <clipPath id={clipId}>
-            <rect x={plot.l} y={plot.t} width={pw} height={ph} />
-          </clipPath>
-        </defs>
-
-        <rect x={plot.l} y={plot.t} width={pw} height={ph} className="graph__bg" />
-
-        {shade && (
-          <rect
-            x={sx(Math.max(x0, shade[0]))}
-            y={plot.t}
-            width={Math.max(0, sx(Math.min(x1, shade[1])) - sx(Math.max(x0, shade[0])))}
-            height={ph}
-            className="graph__shade"
-          />
-        )}
-
-        {/* grid */}
+        <defs><clipPath id={clipId}><rect x={left} y={top} width={plotWidth} height={plotHeight} /></clipPath></defs>
         <g className="graph__grid">
-          {xTicks.map((t) => (
-            <line key={`gx${t.v}`} x1={sx(t.v)} x2={sx(t.v)} y1={plot.t} y2={plot.t + ph} />
-          ))}
-          {yTicks.map((t) => (
-            <line key={`gy${t.v}`} x1={plot.l} x2={plot.l + pw} y1={sy(t.v)} y2={sy(t.v)} />
-          ))}
+          {xTicks.map((tick) => <line key={tick} x1={sx(tick)} x2={sx(tick)} y1={top} y2={bottom} className={tick === 0 ? 'axis' : ''} />)}
+          {yTicks.map((tick) => <line key={tick} x1={left} x2={right} y1={sy(tick)} y2={sy(tick)} className={tick === 0 ? 'axis' : ''} />)}
         </g>
-
-        {/* axes */}
-        <g className="graph__axis">
-          {inY(0) && <line x1={plot.l} x2={plot.l + pw} y1={sy(0)} y2={sy(0)} />}
-          {inX(0) && <line x1={sx(0)} x2={sx(0)} y1={plot.t} y2={plot.t + ph} />}
-        </g>
-
-        {/* tick labels */}
         <g className="graph__ticks">
-          {xTicks.map((t) => (
-            <text key={`tx${t.v}`} x={sx(t.v)} y={h - 8} textAnchor="middle">
-              {t.label}
-            </text>
-          ))}
-          {yTicks.map((t) => (
-            <text key={`ty${t.v}`} x={plot.l - 7} y={sy(t.v) + 4} textAnchor="end">
-              {t.label}
-            </text>
-          ))}
+          {xTicks.map((tick) => <text key={tick} x={sx(tick)} y={bottom + 20} text-anchor="middle">{fmtShort(tick)}</text>)}
+          {yTicks.map((tick) => <text key={tick} x={left - 9} y={sy(tick) + 4} text-anchor="end">{fmtShort(tick)}</text>)}
         </g>
-
-        <g clipPath={`url(#${clipId})`}>
-          {vLines.filter((v) => inX(v.x)).map((v, i) => (
-            <line
-              key={`v${i}`}
-              className="graph__evidence"
-              x1={sx(v.x)}
-              x2={sx(v.x)}
-              y1={plot.t}
-              y2={plot.t + ph}
-              style={v.color ? { stroke: v.color } : undefined}
-            />
+        <g clip-path={'url(#' + clipId + ')'} fill="none" stroke-linecap="round" stroke-linejoin="round">
+          {series.map(({ id, color, dash }, i) => (
+            <path className="graph__curve" key={id} d={paths[i]} stroke={color} stroke-width={2.5} stroke-dasharray={dash} />
           ))}
-
-          {paths.map((p) => (
-            <path
-              key={p.id}
-              d={p.d}
-              fill="none"
-              stroke={p.color}
-              strokeWidth={p.width ?? 2.4}
-              strokeDasharray={p.dash}
-              strokeOpacity={p.opacity ?? 1}
-              strokeLinejoin="round"
-              strokeLinecap="round"
-              className="graph__curve"
-            />
-          ))}
-
-          {overlay?.(scale)}
-
-          {marker != null && inX(marker) && (
-            <line className="graph__marker" x1={sx(marker)} x2={sx(marker)} y1={plot.t} y2={plot.t + ph} />
-          )}
-
-          {points
-            .filter((p) => inX(p.x) && inY(p.y))
-            .map((p, i) => (
-              <PointMark key={`p${i}`} p={p} cx={sx(p.x)} cy={sy(p.y)} />
-            ))}
-
-          {marker != null &&
-            inX(marker) &&
-            paths
-              .filter((p) => !markerSeries || markerSeries.includes(p.id))
-              .map((p) => {
-                const y = p.fn(marker);
-                if (!Number.isFinite(y) || !inY(y)) return null;
-                return (
-                  <circle
-                    key={`m${p.id}`}
-                    cx={sx(marker)}
-                    cy={sy(y)}
-                    r={5.5}
-                    fill={p.color}
-                    className="graph__dot"
-                  />
-                );
-              })}
+          {marker !== null && <line className="graph__cursor" x1={marker} x2={marker} y1={top} y2={bottom} />}
         </g>
-
-        <rect x={plot.l} y={plot.t} width={pw} height={ph} className="graph__frame" />
+        {marker !== null && (
+          <g className="graph__labels">
+            {visible.map(({ id, y, color, label: name, value, top: labelTop }) => {
+              const text = name + '  ' + fmtShort(value, 3);
+              const pillWidth = 18 + text.length * 7.5;
+              const beside = marker + pillWidth + 12 <= right || marker - pillWidth - 12 < left;
+              const pillX = beside ? marker + 10 : marker - pillWidth - 10;
+              const connector = beside ? pillX : pillX + pillWidth;
+              return (
+                <g className="graph__tooltip" key={id}>
+                  <line x1={marker} y1={y} x2={connector} y2={labelTop + tooltipHeight / 2} stroke={color} />
+                  <circle cx={marker} cy={y} r={4.25} fill={color} />
+                  <rect x={pillX} y={labelTop} width={pillWidth} height={tooltipHeight} rx={4} />
+                  <text x={pillX + 9} y={labelTop + 16} fill={color}>{text}</text>
+                </g>
+              );
+            })}
+            <rect className="graph__trace-value" x={traceLabelLeft} y={1} width={traceLabelWidth} height={24} rx={4} />
+            <text x={traceLabelLeft + traceLabelWidth / 2} y={17} text-anchor="middle">{'x = ' + fmtShort(x ?? 0, 3)}</text>
+          </g>
+        )}
       </svg>
     </div>
-  );
-}
-
-function PointMark({ p, cx, cy }: { p: GraphPoint; cx: number; cy: number }) {
-  const color = p.color ?? 'var(--gold)';
-  if (p.kind === 'inflection') {
-    return (
-      <g className="graph__pt">
-        <rect
-          x={cx - 5}
-          y={cy - 5}
-          width={10}
-          height={10}
-          transform={`rotate(45 ${cx} ${cy})`}
-          fill="var(--bg-deep)"
-          stroke={color}
-          strokeWidth={2}
-        />
-        {p.label && (
-          <text x={cx + 9} y={cy - 9} className="graph__ptlabel">
-            {p.label}
-          </text>
-        )}
-      </g>
-    );
-  }
-  return (
-    <g className="graph__pt">
-      <circle cx={cx} cy={cy} r={5.5} fill={color} stroke="var(--bg-deep)" strokeWidth={2} />
-      {p.label && (
-        <text x={cx + 9} y={p.kind === 'min' ? cy + 16 : cy - 9} className="graph__ptlabel">
-          {p.label}
-        </text>
-      )}
-    </g>
   );
 }
