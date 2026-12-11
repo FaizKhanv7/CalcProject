@@ -1,4 +1,4 @@
-# The Derivative Detective
+﻿# The Derivative Detective
 
 Interactive companion site for an AP Calculus AB/BC project on reconstructing functions from their first and second derivatives.
 
@@ -23,7 +23,7 @@ The finished site is in `dist/`. Because it uses relative paths, you can host th
 
 ## Plotting and animation
 
-The quintic and its integrals live in `src/math/quintic.ts`. The browser graphs use SVG, with pointer, tap, and keyboard tracing. The videos are separate, user-initiated Manim renders.
+The quintic and its antiderivatives live in `src/math/quintic.ts`. The lesson uses one scroll timeline to draw SVG curves on a shared coordinate plane. Both derivatives and both antiderivatives are derived from the quintic coefficients. The graph supports pointer, touch, and keyboard inspection.
 
 To regenerate the animation source videos with Manim Community 0.22.1:
 
@@ -32,3 +32,7 @@ python -m manim --resolution 3840,2160 --fps 60 animations/quintic.py Derivative
 ```
 
 The browser assets live in `public/animations/` and use the names `derivatives` and `integration`.
+
+The curve reveal and glass disclosure adapt [SmoothUI SVG Draw on Scroll](https://smoothui.dev/docs/components/svg-draw-on-scroll) and [Morph Surface](https://smoothui.dev/docs/components/morph-surface). See the [SmoothUI MIT license](public/licenses/smoothui.txt).
+
+The dock uses the [SmoothUI Gooey Filter](https://smoothui.dev/docs/components/gooey-filter) and [Nordify CSS Liquid Glass](https://github.com/nordify/css-liquid-glass/tree/00cfe6f9b15b72211853f190206bec6493907454/src/glass). The three vendored Nordify files are covered by its [MIT license](public/licenses/nordify-liquid-glass.txt). Chromium desktop supports refraction. Other browsers and touch devices use a neutral frosted material.
