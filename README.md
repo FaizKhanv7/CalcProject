@@ -23,7 +23,9 @@ The finished site is in `dist/`. Because it uses relative paths, you can host th
 
 ## Plotting and animation
 
-The quintic and its antiderivatives live in `src/math/quintic.ts`. The lesson uses one scroll timeline to draw SVG curves on a shared coordinate plane. Both derivatives and both antiderivatives are derived from the quintic coefficients. The graph supports pointer, touch, and keyboard inspection.
+The three functions (the quintic, `x³ − 3x`, and `sin x`) live in `src/math/functions.ts`, along with their derivatives, antiderivatives, graph bounds, and slider ranges. To add another, define it there and add it to `functions`. The lesson uses one scroll timeline to draw SVG curves on a shared coordinate plane. Polynomial derivatives and antiderivatives are computed from the coefficients. The graph supports pointer, touch, and keyboard inspection.
+
+The story scrolls itself, with rewind, pause, and skip buttons at the bottom left. Start over takes their place at the end. Scrolling by hand pauses it. Each chapter's pace is its `seconds` value in `src/story/timeline.ts`. With reduced motion turned on, it waits for you to press play.
 
 To regenerate the animation source videos with Manim Community 0.22.1:
 

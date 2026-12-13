@@ -1,23 +1,25 @@
 ﻿import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Tex } from '../components/ui';
-import { concavity, direction, extrema, inflections, type Analysis } from '../math/curves';
-import { fmtShort } from '../math/numeric';
-import {
-  curvature, equations, evaluate, integral, quintic, slope, visibleSpan, xBounds, yBounds, type Polynomial,
-} from '../math/quintic';
+import { visibleSpan, type Analysis } from '../math/curves';
+import type { FunctionModel } from '../math/functions';
+import { fmtShort, type Fn } from '../math/numeric';
 import { clamp, slopeDrawEnd, type ChapterId } from './timeline';
 
 const palette = ['#56aaff', '#bc9bff', '#ffc075'] as const;
 const featureColors = ['#ff8292', '#62efb0'] as const;
-const allXTicks = Array.from({ length: 25 }, (_, index) => -3 + index / 4);
-const allYTicks = Array.from({ length: 13 }, (_, index) => -18 + index * 3);
 const lerp = (from: number, to: number, t: number) => from + (to - from) * t;
-const inside = (y: number) => y >= yBounds[0] && y <= yBounds[1];
+/** Every multiple of step from -limit to limit. */
+const ticksTo = (limit: number, step: number) => {
+  const count = Math.round(limit / step);
+  return Array.from({ length: count * 2 + 1 }, (_, index) => (index - count) * step);
+};
 const plotNumber = (value: number) => fmtShort(value, 2);
 
-export function Plot({ phase, progress, intro, c1, c2, analysis }: {
-  phase: ChapterId; progress: number; intro: number; c1: number; c2: number; analysis: Analysis | null;
+export function Plot({ model, phase, progress, intro, c1, c2, analysis }: {
+  model: FunctionModel; phase: ChapterId; progress: number; intro: number; c1: number; c2: number; analysis: Analysis | null;
 }) {
+  const { f, f1, f2, equations, xBounds, yMax, direction, concavity, extrema, inflections } = model;
+  const inside = (y: number) => Math.abs(y) <= yMax;
   const panel = useRef<HTMLDivElement>(null);
   const legend = useRef<HTMLDivElement>(null);
   const [legendBounds, setLegendBounds] = useState({ left: 0, right: 0, top: 0, bottom: 0 });
@@ -31,10 +33,11 @@ export function Plot({ phase, progress, intro, c1, c2, analysis }: {
   const chartWidth = Math.max(1, right - left);
   const chartHeight = Math.max(1, bottom - top);
   const xAt = (x: number) => left + (x - xBounds[0]) / (xBounds[1] - xBounds[0]) * chartWidth;
-  const yAt = (y: number) => top + (yBounds[1] - y) / (yBounds[1] - yBounds[0]) * chartHeight;
+  const yAt = (y: number) => top + (yMax - y) / (yMax * 2) * chartHeight;
   const xStep = chartWidth >= 1000 ? .25 : chartWidth >= 530 ? .5 : 1;
-  const xTicks = allXTicks.filter((tick) => tick % xStep === 0);
-  const yTicks = chartHeight < 450 ? allYTicks.filter((tick) => tick % 6 === 0) : allYTicks;
+  // Ticks count in multiples of the model's x unit and y step, so whole units stay exact.
+  const xTicks = ticksTo(Math.round(xBounds[1] / model.xUnit), xStep);
+  const yTicks = ticksTo(yMax / model.yStep, 1).filter((tick) => chartHeight >= 450 || tick % 2 === 0);
   const xOrigin = xAt(0);
   const yOrigin = yAt(0);
 
@@ -56,13 +59,12 @@ export function Plot({ phase, progress, intro, c1, c2, analysis }: {
   const reconstruction = phase === 'rebuild' || phase === 'constants';
   const integrating = phase === 'integrate' || reconstruction;
   const [builtSlope, builtFunction] = useMemo(() => {
-    const first = integral(curvature, c1);
-    return [first, integral(first, c2)];
-  }, [c1, c2]);
+    return [model.firstIntegral(c1), model.secondIntegral(c1, c2)];
+  }, [model, c1, c2]);
   const series = [
-    { poly: reconstruction ? builtFunction : quintic, formula: reconstruction ? equations.secondIntegral : equations.f },
-    { poly: integrating ? builtSlope : slope, formula: integrating ? equations.firstIntegral : equations.f1 },
-    { poly: curvature, formula: equations.f2 },
+    { fn: reconstruction ? builtFunction : f, formula: reconstruction ? equations.secondIntegral : equations.f },
+    { fn: integrating ? builtSlope : f1, formula: integrating ? equations.firstIntegral : equations.f1 },
+    { fn: f2, formula: equations.f2 },
   ];
   const projector = useMemo(() => {
     const count = Math.max(280, Math.ceil(width / 2.5));
@@ -70,18 +72,20 @@ export function Plot({ phase, progress, intro, c1, c2, analysis }: {
       const x = lerp(xBounds[0], xBounds[1], index / count);
       return { x, label: xAt(x).toFixed(2) };
     });
-    return (poly: Polynomial) => samples.map(({ x, label }, index) =>
-      `${index ? 'L' : 'M'}${label} ${yAt(evaluate(poly, x)).toFixed(2)}`).join('');
-  }, [width, height]);
-  const originalPath = useMemo(() => projector(quintic), [projector]);
-  const derivativePath = useMemo(() => projector(slope), [projector]);
-  const curvaturePath = useMemo(() => projector(curvature), [projector]);
+    return (fn: Fn) => samples.map(({ x, label }, index) =>
+      `${index ? 'L' : 'M'}${label} ${yAt(fn(x)).toFixed(2)}`).join('');
+  }, [model, width, height]);
+  const originalPath = useMemo(() => projector(f), [projector]);
+  const derivativePath = useMemo(() => projector(f1), [projector]);
+  const curvaturePath = useMemo(() => projector(f2), [projector]);
   const firstIntegralPath = useMemo(() => integrating ? projector(builtSlope) : '', [projector, integrating, builtSlope]);
   const secondIntegralPath = useMemo(() => reconstruction ? projector(builtFunction) : '', [projector, reconstruction, builtFunction]);
   const paths = [reconstruction ? secondIntegralPath : originalPath, integrating ? firstIntegralPath : derivativePath, curvaturePath];
   const reference = phase === 'constants' ? originalPath : '';
-  const spans = useMemo(() => [phase === 'rebuild' ? builtFunction : quintic, phase === 'integrate' ? builtSlope : slope, curvature].map(visibleSpan), [
-    phase, phase === 'integrate' ? builtSlope : null, phase === 'rebuild' ? builtFunction : null,
+  const spans = useMemo(() => [
+    phase === 'rebuild' ? builtFunction : f, phase === 'integrate' ? builtSlope : f1, f2,
+  ].map((fn) => visibleSpan(fn, xBounds, yMax)), [
+    model, phase, phase === 'integrate' ? builtSlope : null, phase === 'rebuild' ? builtFunction : null,
   ]);
   const drawing = phase === 'original' ? 0 : phase === 'slope' || phase === 'integrate' ? 1
     : phase === 'bend' ? 2 : phase === 'rebuild' ? 0 : null;
@@ -94,10 +98,11 @@ export function Plot({ phase, progress, intro, c1, c2, analysis }: {
     end: index === drawing && t < 1 ? xAt(sweep) : right,
   });
   const connection = (phase === 'slope' && t < 1) || phase === 'rebuild' ? [0, 1] : phase === 'bend' || phase === 'integrate' ? [1, 2] : null;
-  const focusY = connection ? evaluate(series[connection[0]].poly, sweep) : 0;
-  const rate = connection ? evaluate(series[connection[1]].poly, sweep) : 0;
-  const arrowY = evaluate(quintic, sweep);
-  const arrowSize = Math.min(94, Math.abs(rate) * 3.6);
+  const focusY = connection ? series[connection[0]].fn(sweep) : 0;
+  const rate = connection ? series[connection[1]].fn(sweep) : 0;
+  const tangentReach = xBounds[1] / 10;
+  const arrowY = f(sweep);
+  const arrowSize = Math.min(94, Math.abs(rate) / yMax * 65);
   const arrowTip = yAt(arrowY) - Math.sign(rate) * arrowSize;
   const overlay = phase === 'notes' ? analysis : null;
   const intervals = overlay === 'direction' ? direction : overlay === 'concavity' ? concavity : [];
@@ -110,11 +115,11 @@ export function Plot({ phase, progress, intro, c1, c2, analysis }: {
       const edge = positive ? top : bottom;
       const points = Array.from({ length: 121 }, (_, index) => {
         const x = lerp(from, to, index / 120);
-        return `L${xAt(x)} ${yAt(evaluate(quintic, x))}`;
+        return `L${xAt(x)} ${yAt(f(x))}`;
       }).join('');
       return { from, positive, d: `M${xAt(from)} ${edge}${points}L${xAt(to)} ${edge}Z` };
     })
-  ), [overlay, width, height]);
+  ), [model, overlay, width, height]);
 
   function tracePointer(clientX: number, element: HTMLDivElement) {
     const offset = clientX - element.getBoundingClientRect().left;
@@ -153,7 +158,7 @@ export function Plot({ phase, progress, intro, c1, c2, analysis }: {
         });
       }}>
       <svg className="plot__svg" viewBox={`0 0 ${width} ${height}`} role="img" aria-labelledby="plot-title">
-        <title id="plot-title">All curves share one coordinate plane centered at zero. X is −3 to 3. Y is −18 to 18.</title>
+        <title id="plot-title">All curves share one coordinate plane centered at zero.{` X is ${model.xLabel(Math.round(xBounds[0] / model.xUnit))} to ${model.xLabel(Math.round(xBounds[1] / model.xUnit))}. Y is −${yMax} to ${yMax}.`}</title>
         <defs>
           <clipPath id="plot-frame"><rect x={left - 1} y={top} width={chartWidth + 2} height={chartHeight} /></clipPath>
           {shown.map((index) => {
@@ -165,14 +170,14 @@ export function Plot({ phase, progress, intro, c1, c2, analysis }: {
           ))}
         </defs>
         <g className="plot__grid">
-          {xTicks.map((tick) => <line key={tick} className={tick === 0 ? 'plot__axis' : undefined} x1={xAt(tick)} x2={xAt(tick)} y1={top} y2={bottom} />)}
-          {yTicks.map((tick) => <line key={tick} className={tick === 0 ? 'plot__axis' : undefined} x1={left} x2={right} y1={yAt(tick)} y2={yAt(tick)} />)}
+          {xTicks.map((tick) => <line key={tick} className={tick === 0 ? 'plot__axis' : undefined} x1={xAt(tick * model.xUnit)} x2={xAt(tick * model.xUnit)} y1={top} y2={bottom} />)}
+          {yTicks.map((tick) => <line key={tick} className={tick === 0 ? 'plot__axis' : undefined} x1={left} x2={right} y1={yAt(tick * model.yStep)} y2={yAt(tick * model.yStep)} />)}
         </g>
         {xTicks.filter((tick) => tick !== 0 && Number.isInteger(tick)).map((tick) => (
-          <text key={tick} className="plot__tick" x={xAt(tick)} y={yOrigin + 17} text-anchor="middle">{plotNumber(tick)}</text>
+          <text key={tick} className="plot__tick" x={xAt(tick * model.xUnit)} y={yOrigin + 17} text-anchor="middle">{model.xLabel(tick)}</text>
         ))}
-        {yTicks.filter((tick) => tick !== 0 && tick % (compact ? 6 : 3) === 0).map((tick) => (
-          <text key={tick} className="plot__tick" x={xOrigin - 7} y={yAt(tick) + (tick === 18 ? 11 : 4)} text-anchor="end">{plotNumber(tick)}</text>
+        {yTicks.filter((tick) => tick !== 0 && (!compact || tick % 2 === 0)).map((tick) => (
+          <text key={tick} className="plot__tick" x={xOrigin - 7} y={yAt(tick * model.yStep) + (tick * model.yStep === yMax ? 11 : 4)} text-anchor="end">{plotNumber(tick * model.yStep)}</text>
         ))}
         <text className="plot__tick" x={xOrigin - 7} y={yOrigin + 17} text-anchor="end">0</text>
         <g clip-path="url(#plot-frame)">
@@ -191,7 +196,7 @@ export function Plot({ phase, progress, intro, c1, c2, analysis }: {
           ))}
           {marks.map(({ x, positive }) => {
             const markerX = xAt(x);
-            const markerY = yAt(evaluate(quintic, x));
+            const markerY = yAt(f(x));
             const activeMark = hover === x;
             const labelOnLeft = activeMark;
             const minimum = overlay === 'extrema' && positive;
@@ -217,8 +222,8 @@ export function Plot({ phase, progress, intro, c1, c2, analysis }: {
           {connection && (
             <>
               <line className="plot__sweep" x1={xAt(sweep)} x2={xAt(sweep)} y1={top} y2={bottom} />
-              <line className="plot__tangent" x1={xAt(sweep - .3)} x2={xAt(sweep + .3)}
-                y1={yAt(focusY - rate * .3)} y2={yAt(focusY + rate * .3)} />
+              <line className="plot__tangent" x1={xAt(sweep - tangentReach)} x2={xAt(sweep + tangentReach)}
+                y1={yAt(focusY - rate * tangentReach)} y2={yAt(focusY + rate * tangentReach)} />
               <circle className="plot__point" cx={xAt(sweep)} cy={yAt(rate)} r="4" fill={palette[connection[1]]} />
             </>
           )}
@@ -229,10 +234,10 @@ export function Plot({ phase, progress, intro, c1, c2, analysis }: {
           {cursor !== null && hover !== null && (
             <g className="plot__trace" data-snapped={snapped}>
               <line x1={cursor} x2={cursor} y1={top} y2={bottom} />
-              {reference && inside(evaluate(quintic, hover)) &&
-                <circle cx={cursor} cy={yAt(evaluate(quintic, hover))} r="4" fill="#ddd" />}
+              {reference && inside(f(hover)) &&
+                <circle cx={cursor} cy={yAt(f(hover))} r="4" fill="#ddd" />}
               {shown.map((index) => {
-                const y = evaluate(series[index].poly, hover);
+                const y = series[index].fn(hover);
                 const { start, end } = limits(index);
                 if (!inside(y) || cursor < start || cursor > end) return null;
                 return <circle key={index} cx={cursor} cy={yAt(y)} r="5" fill={palette[index]} />;

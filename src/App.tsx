@@ -1,8 +1,10 @@
 ﻿import { useEffect, useRef, useState } from 'preact/hooks';
+import { functions, type FunctionModel } from './math/functions';
 import { Story } from './story/Story';
 
 export default function App() {
   const [screen, setScreen] = useState<'picker' | 'wave' | 'story'>('picker');
+  const [model, setModel] = useState<FunctionModel>(functions[0]);
   const picker = useRef<HTMLButtonElement>(null);
   const wave = useRef<HTMLDivElement>(null);
 
@@ -16,7 +18,8 @@ export default function App() {
     return () => window.clearTimeout(timeout);
   }, [screen]);
 
-  function begin() {
+  function begin(choice: FunctionModel) {
+    setModel(choice);
     window.scrollTo(0, 0);
     setScreen('wave');
   }
@@ -27,17 +30,18 @@ export default function App() {
     requestAnimationFrame(() => picker.current?.focus({ preventScroll: true }));
   }
 
-  if (screen === 'story') return <Story onRestart={restart} />;
+  if (screen === 'story') return <Story model={model} onRestart={restart} />;
 
   return (
     <main className="picker" aria-label="Choose a function">
       <h1 className="picker__title">Derivative<br />Detective</h1>
       <div className="picker__options" role="group" aria-label="Functions">
-        <button className="pill picker__primary" ref={picker} type="button" onClick={begin} disabled={screen === 'wave'}>
-          Quintic Function <span aria-hidden="true">↗</span>
-        </button>
-        <button className="pill" type="button" disabled>Example 2</button>
-        <button className="pill" type="button" disabled>Example 3</button>
+        {functions.map((choice, index) => (
+          <button key={choice.id} className={index === 0 ? 'pill picker__primary' : 'pill'} ref={choice === model ? picker : undefined}
+            type="button" onClick={() => begin(choice)} disabled={screen === 'wave'}>
+            {choice.name.replace('function', 'Function')} <span aria-hidden="true">↗</span>
+          </button>
+        ))}
       </div>
       {screen === 'wave' && (
         <div className="ink-wave" ref={wave} aria-hidden="true" onAnimationEnd={(event) => {
