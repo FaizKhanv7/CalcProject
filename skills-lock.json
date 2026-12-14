@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "skills": {
+    "unslop": {
+      "source": "cursor/plugins",
+      "sourceType": "github",
+      "skillPath": "harness/pstack/claude-code/skills/unslop/SKILL.md",
+      "computedHash": "f0c7528ab2aff43e5e01abf50b2b5a21bc6609f2d404301e241071ac88c56ede"
+    }
+  }
+}

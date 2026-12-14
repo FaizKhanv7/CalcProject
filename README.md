@@ -1,4 +1,4 @@
-﻿# The Derivative Detective
+# The Derivative Detective
 
 Interactive companion site for an AP Calculus AB/BC project on reconstructing functions from their first and second derivatives.
 
@@ -21,20 +21,33 @@ npm run build
 
 The finished site is in `dist/`. Because it uses relative paths, you can host that folder anywhere (GitHub Pages, Netlify, a school web server).
 
-## Plotting and animation
+## How it works
 
-The three functions (the quintic, `x³ − 3x`, and `sin x`) live in `src/math/functions.ts`, along with their derivatives, antiderivatives, graph bounds, and slider ranges. To add another, define it there and add it to `functions`. The lesson uses one scroll timeline to draw SVG curves on a shared coordinate plane. Polynomial derivatives and antiderivatives are computed from the coefficients. The graph supports pointer, touch, and keyboard inspection.
+The three functions (the quintic, `x³ - 3x` and `sin x`) are in `src/math/functions.ts` with their derivatives, antiderivatives, graph bounds and starting constants. To add one, define it there and add it to `functions`. The code computes polynomial derivatives and antiderivatives from the coefficients.
 
-The story scrolls itself, with rewind, pause, and skip buttons at the bottom left. Start over takes their place at the end. Scrolling by hand pauses it. Each chapter's pace is its `seconds` value in `src/story/timeline.ts`. With reduced motion turned on, it waits for you to press play.
+**Title page.** Scrolling or pressing Start zooms the camera into the dot of the "i" in "Detective". The graph paper shows through the letters. The code is in `src/home/Hero.tsx`. The letters are outlines in `src/home/titlePath.ts`, so changing the words means running `animations/title_path.py` again.
 
-To regenerate the animation source videos with Manim Community 0.22.1:
+**Choosing a function.** The card's graph grows until it fills the screen, then its curve undraws. `src/home/Opening.tsx` draws this.
+
+**The story.** Scrolling draws the curves. Nothing plays by itself. The `start` values in `src/story/timeline.ts` set each chapter's length. At the end of the derivative section, Next moves on to the antiderivatives.
+
+**The doodle guy.** Redraw sends him along each curve on screen, drawing it again. Scrolling sends him away. The code is in `src/story/Doodle.tsx`.
+
+**Finding C₁ and C₂.** In the last chapter you draw a curve and the site finds the closest one in the family F₂(x) = base(x) + C₁x + C₂. It subtracts the base from your drawing, which leaves C₁x + C₂, and fits a line to the result by linear regression. The slope of the line is C₁ and the intercept is C₂. The code is in `src/math/fit.ts` and runs in the browser.
+
+## Animation source videos
+
+To make the animation source videos again with Manim Community 0.22.1:
 
 ```
 python -m manim --resolution 3840,2160 --fps 60 animations/quintic.py Derivatives IntegratingTwice
 ```
 
-The browser assets live in `public/animations/` and use the names `derivatives` and `integration`.
+The browser assets are in `public/animations/` as `derivatives` and `integration`.
 
-The curve reveal and glass disclosure adapt [SmoothUI SVG Draw on Scroll](https://smoothui.dev/docs/components/svg-draw-on-scroll) and [Morph Surface](https://smoothui.dev/docs/components/morph-surface). See the [SmoothUI MIT license](public/licenses/smoothui.txt).
+## Credits
 
-The dock uses the [SmoothUI Gooey Filter](https://smoothui.dev/docs/components/gooey-filter) and [Nordify CSS Liquid Glass](https://github.com/nordify/css-liquid-glass/tree/00cfe6f9b15b72211853f190206bec6493907454/src/glass). The three vendored Nordify files are covered by its [MIT license](public/licenses/nordify-liquid-glass.txt). Chromium desktop supports refraction. Other browsers and touch devices use a neutral frosted material.
+- The title zoom is adapted from Glyph Portal by [Christian Katzmann](https://ktzm.dk), MIT.
+- The buttons, cards, tabs and dark colors copy [Kumo](https://kumo-ui.com) by Cloudflare, [MIT](public/licenses/kumo.txt).
+- The arrows are from [Phosphor Icons](https://phosphoricons.com), [MIT](public/licenses/phosphor-icons.txt).
+- The curve reveal adapts [SmoothUI SVG Draw on Scroll](https://smoothui.dev/docs/components/svg-draw-on-scroll), [MIT](public/licenses/smoothui.txt).

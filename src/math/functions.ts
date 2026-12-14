@@ -2,14 +2,10 @@ import { signIntervals, transitions, type Bounds } from './curves';
 import { fmtShort, type Fn } from './numeric';
 import { derivative, evaluate, integral, latex, type Polynomial } from './polynomial';
 
-/** Slider range for one constant of integration, plus the stops its demo animation visits. */
-export interface ConstantRange {
-  min: number;
-  max: number;
-  step: number;
+/** Where a constant of integration starts, and the value that recovers the original. */
+export interface Constant {
   start: number;
   answer: number;
-  demo: { low: number; high: number; pivot: number; afterLow: number; afterHigh: number };
 }
 
 interface Source {
@@ -29,7 +25,7 @@ interface Source {
   xLabel: (tick: number) => string;
   yMax: number;
   yStep: number;
-  constants: readonly [ConstantRange, ConstantRange];
+  constants: readonly [Constant, Constant];
 }
 
 function define(source: Source) {
@@ -72,12 +68,12 @@ const quintic = define({
   yMax: 18,
   yStep: 3,
   constants: [
-    { min: -12, max: 4, step: .5, start: 0, answer: -7, demo: { low: -10, high: 2, pivot: -6, afterLow: 2, afterHigh: -5 } },
-    { min: -3, max: 12, step: .5, start: 0, answer: 5, demo: { low: -2, high: 10, pivot: 6, afterLow: 9, afterHigh: 1 } },
+    { start: 0, answer: -7 },
+    { start: 0, answer: 5 },
   ],
 });
 
-// The cubic's C₂ and both sine constants are really 0, so those sliders start
+// The cubic's C₂ and both sine constants are really 0, so those start
 // somewhere else. Otherwise the last chapter would open already solved.
 const cubic = define({
   id: 'cubic',
@@ -90,8 +86,8 @@ const cubic = define({
   yMax: 9,
   yStep: 1.5,
   constants: [
-    { min: -8, max: 4, step: .5, start: 0, answer: -3, demo: { low: -7, high: 3, pivot: -3, afterLow: 2, afterHigh: -5 } },
-    { min: -6, max: 6, step: .5, start: 3, answer: 0, demo: { low: -5, high: 5, pivot: 0, afterLow: 4, afterHigh: -3 } },
+    { start: 0, answer: -3 },
+    { start: 3, answer: 0 },
   ],
 });
 
@@ -123,10 +119,9 @@ const sine = define({
   xLabel: piLabel,
   yMax: 2,
   yStep: .5,
-  // Steps are powers of two so the sliders land on exactly 0.
   constants: [
-    { min: -1, max: 1, step: .125, start: .25, answer: 0, demo: { low: -.625, high: .625, pivot: 0, afterLow: .375, afterHigh: -.25 } },
-    { min: -1.5, max: 1.5, step: .125, start: -.5, answer: 0, demo: { low: -1, high: 1, pivot: 0, afterLow: .75, afterHigh: -.625 } },
+    { start: .25, answer: 0 },
+    { start: -.5, answer: 0 },
   ],
 });
 
