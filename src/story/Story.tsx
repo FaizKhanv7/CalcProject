@@ -8,7 +8,7 @@ import { DoodleButton } from './Doodle';
 import { reducedMotion, travel } from './motion';
 import { Plot } from './Plot';
 import { Chapters, Constants, CurveNotes, fitMessage, type ConstantsPair, type FitStatus } from './StoryControls';
-import { chapterIndex, chapters, clamp, drawEnd, readTimeline, slopeRestStart, storyText, timelineEnd } from './timeline';
+import { chapterIndex, chapters, clamp, derivativesEnd, drawEnd, readTimeline, screensPerUnit, sectionEnd, storyText, timelineEnd } from './timeline';
 
 const idleTime = 6700;
 const nextSectionTime = 1600;
@@ -24,17 +24,17 @@ export function Story({ model, onRestart }: { model: FunctionModel; onRestart: (
   const [values, setValues] = useState(startValues);
   const [stroke, setStroke] = useState<readonly Point[]>([]);
   const [status, setStatus] = useState<FitStatus>('waiting');
-  /** Which doodle run is on the graph. Zero means he isn't there. */
+  /** Which doodle run is on the graph. Zero means he is sitting in his corner. */
   const [doodle, setDoodle] = useState(0);
-  // The doodle guy can finish the opening curve before any scrolling.
-  const [introDrawn, setIntroDrawn] = useState(false);
+  /** The integrals are locked until Next is pressed. After that, scrolling works both ways. */
+  const [unlocked, setUnlocked] = useState(false);
   const doodleRuns = useRef(0);
   const doodlePosition = useRef(0);
   const fitFrame = useRef(0);
   const stopTravel = useRef(() => {});
   const { chapter, index, progress } = readTimeline(position);
-  const intro = introDrawn ? 1 : clamp(progress / drawEnd);
-  const atStart = position < .01 && !introDrawn;
+  const atStart = position < .01;
+  const end = unlocked ? timelineEnd : derivativesEnd;
 
   useEffect(() => {
     graph.current?.focus({ preventScroll: true });
@@ -46,32 +46,12 @@ export function Story({ model, onRestart }: { model: FunctionModel; onRestart: (
 
   useEffect(() => {
     let frame = 0;
-    let previous = 0;
-    let holdUntil = 0;
-    let holdTimer = 0;
     function sync() {
       frame = 0;
       if (!track.current) return;
-      const { top, range } = geometry();
-      const next = range > 0 ? clamp((window.scrollY - top) / range) * timelineEnd : 0;
-      window.clearTimeout(holdTimer);
-      if (next < slopeRestStart) holdUntil = 0;
-      if (previous >= chapters[1].start && previous < slopeRestStart && next >= slopeRestStart) {
-        holdUntil = performance.now() + 420;
-      }
-      const remaining = holdUntil - performance.now();
-      if (next >= chapters[2].start && next < chapters[3].start && remaining > 0) {
-        previous = slopeRestStart;
-        setPosition(previous);
-        setHint(false);
-        holdTimer = window.setTimeout(queue, Math.ceil(remaining));
-        return;
-      }
-      if (next === previous) return;
-      previous = next;
+      const next = Math.min(timelineEnd, Math.max(0, (window.scrollY - trackTop()) / unitHeight()));
       setPosition(next);
       setHint(false);
-      if (next >= chapters[1].start) setIntroDrawn(false);
       // Ignore the last few pixels of a scroll that was already settling when he was called.
       if (Math.abs(next - doodlePosition.current) > .02) setDoodle(0);
     }
@@ -85,9 +65,13 @@ export function Story({ model, onRestart }: { model: FunctionModel; onRestart: (
       window.removeEventListener('scroll', queue);
       window.removeEventListener('resize', queue);
       cancelAnimationFrame(frame);
-      window.clearTimeout(holdTimer);
     };
   }, []);
+
+  // The page has to grow before it can scroll there.
+  useEffect(() => {
+    if (unlocked) goToIntegrals();
+  }, [unlocked]);
 
   useEffect(() => {
     if (chapter.id === 'constants' || chapter.id === 'notes' || doodle) return;
@@ -95,16 +79,10 @@ export function Story({ model, onRestart }: { model: FunctionModel; onRestart: (
     return () => window.clearTimeout(timeout);
   }, [chapter.id, position, doodle]);
 
-  function geometry() {
-    const element = track.current!;
-    const viewport = element.firstElementChild?.clientHeight ?? window.innerHeight;
-    return { top: element.getBoundingClientRect().top + window.scrollY, range: element.clientHeight - viewport };
-  }
-
-  function chapterTop(target: number) {
-    const { top, range } = geometry();
-    return top + Math.ceil((chapters[target].start + (target === 0 ? 0 : .025)) / timelineEnd * range);
-  }
+  const trackTop = () => track.current!.getBoundingClientRect().top + window.scrollY;
+  const unitHeight = () => track.current!.firstElementChild!.clientHeight * screensPerUnit;
+  const scrollFor = (at: number) => trackTop() + Math.ceil(at * unitHeight());
+  const chapterTop = (target: number) => scrollFor(chapters[target].start + (target === 0 ? 0 : .025));
 
   function goTo(target: number) {
     stopTravel.current();
@@ -124,8 +102,12 @@ export function Story({ model, onRestart }: { model: FunctionModel; onRestart: (
       setDoodle(0);
       return;
     }
-    doodlePosition.current = position;
-    if (chapter.id === 'original') setIntroDrawn(true);
+    // He draws the whole section, so the page goes to the end of it.
+    const target = sectionEnd(position);
+    stopTravel.current();
+    doodlePosition.current = target;
+    window.scrollTo({ top: scrollFor(target), behavior: 'instant' });
+    setPosition(target);
     setDoodle(++doodleRuns.current);
   }
 
@@ -168,11 +150,11 @@ export function Story({ model, onRestart }: { model: FunctionModel; onRestart: (
   }
 
   return (
-    <main className="story-track" ref={track}>
+    <main className="story-track" ref={track} style={{ height: `${100 + end * screensPerUnit * 100}svh` }}>
       <div className="story" data-chapter={chapter.id}>
         <div className="story__layout" ref={graph} role="region" aria-label={`${model.name} graph`} tabIndex={-1}>
-          <Plot model={model} phase={chapter.id} progress={progress} intro={intro} c1={values[0]} c2={values[1]}
-            analysis={analysis} doodle={doodle} stroke={stroke} drawing={status === 'drawing'} onSketch={sketch} />
+          <Plot model={model} phase={chapter.id} progress={progress} intro={clamp(progress / drawEnd)} c1={values[0]} c2={values[1]}
+            analysis={analysis} doodle={doodle} onDoodleDone={() => setDoodle(0)} stroke={stroke} drawing={status === 'drawing'} onSketch={sketch} />
         </div>
         <p className="sr-only" aria-live="polite">
           {[chapter.label, chapter.title, chapter.detail].map((text) => storyText(text, model)).join('. ')}
@@ -180,26 +162,17 @@ export function Story({ model, onRestart }: { model: FunctionModel; onRestart: (
         </p>
         {status !== 'drawing' && <DoodleButton active={doodle > 0} onClick={toggleDoodle} />}
         <button className="button button--square story-close" type="button" aria-label="Close graph" title="Close graph" onClick={onRestart}><Close /></button>
-        {chapter.id === 'notes' && (
-          <>
-            <CurveNotes selected={analysis} onChange={setAnalysis} />
-            <button className="button button--primary story-next" type="button" aria-label="Next: integrals" onClick={goToIntegrals}>
-              Next <Arrow />
-            </button>
-          </>
-        )}
-        {chapter.id === 'constants' && (
-          <>
-            <Constants model={model} values={values} status={status} onClear={clearSketch} />
-            <button className="button story-back" type="button" onClick={onRestart}>Start over</button>
-          </>
-        )}
-        <Chapters model={model} position={position} index={index} onSelect={goTo} />
-        {(hint || atStart) && !doodle && chapter.id !== 'constants' && chapter.id !== 'notes' && (
-          <button type="button" className="button scroll-hint" onClick={() => window.scrollBy({ top: innerHeight * .72, behavior: reducedMotion() ? 'instant' : 'smooth' })}>
-            Scroll to continue <Arrow direction="down" />
-          </button>
-        )}
+        <CurveNotes shown={chapter.id === 'notes' && !doodle} selected={analysis} onChange={setAnalysis} />
+        <button className="button button--primary dock story-next" data-shown={chapter.id === 'notes' && !doodle} type="button" aria-label="Next: integrals"
+          onClick={() => unlocked ? goToIntegrals() : setUnlocked(true)}>
+          Next <Arrow />
+        </button>
+        <Constants shown={chapter.id === 'constants' && !doodle} model={model} values={values} status={status} onClear={clearSketch} />
+        <Chapters model={model} position={position} index={index} last={unlocked ? chapters.length - 1 : chapterIndex('notes')} onSelect={goTo} />
+        <button type="button" className="button dock scroll-hint" data-shown={(hint || atStart) && !doodle && chapter.id !== 'constants' && chapter.id !== 'notes'}
+          onClick={() => window.scrollBy({ top: innerHeight * .72, behavior: reducedMotion() ? 'instant' : 'smooth' })}>
+          Scroll to continue <Arrow direction="down" />
+        </button>
       </div>
     </main>
   );

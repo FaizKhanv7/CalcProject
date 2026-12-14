@@ -35,7 +35,7 @@ function ticksTo(limit: number, step: number) {
 export function ticksFor({ xBounds, xUnit, yMax, yStep }: FunctionModel, { left, right, top, bottom }: Frame) {
   const width = right - left;
   return {
-    x: ticksTo(Math.round(xBounds[1] / xUnit), width >= 1000 ? .25 : width >= 530 ? .5 : 1),
+    x: ticksTo(Math.round(xBounds[1] / xUnit), width >= 530 ? .5 : 1),
     y: ticksTo(yMax / yStep, 1).filter((tick) => bottom - top >= 450 || tick % 2 === 0),
   };
 }

@@ -29,9 +29,9 @@ The three functions (the quintic, `x³ - 3x` and `sin x`) are in `src/math/funct
 
 **Choosing a function.** The card's graph grows until it fills the screen, then its curve undraws. `src/home/Opening.tsx` draws this.
 
-**The story.** Scrolling draws the curves. Nothing plays by itself. The `start` values in `src/story/timeline.ts` set each chapter's length. At the end of the derivative section, Next moves on to the antiderivatives.
+**The story.** Scrolling draws the curves. Nothing plays by itself. The `start` values in `src/story/timeline.ts` set each chapter's length. The page stops at the end of the derivative section until you press Next. After that you can scroll through both sections.
 
-**The doodle guy.** Redraw sends him along each curve on screen, drawing it again. Scrolling sends him away. The code is in `src/story/Doodle.tsx`.
+**The doodle guy.** He sits at the bottom left. Draw sends him along every curve in the section you are in, starting from an empty graph. Scrolling sends him back to his corner. The code is in `src/story/Doodle.tsx`.
 
 **Finding C₁ and C₂.** In the last chapter you draw a curve and the site finds the closest one in the family F₂(x) = base(x) + C₁x + C₂. It subtracts the base from your drawing, which leaves C₁x + C₂, and fits a line to the result by linear regression. The slope of the line is C₁ and the intercept is C₂. The code is in `src/math/fit.ts` and runs in the browser.
 

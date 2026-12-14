@@ -18,6 +18,7 @@ import { titleBounds, titleDot, titlePath } from './titlePath';
 /** Scroll distance of the zoom, in screens. `.hero__content` in styles.css uses the same number. */
 const screens = 2.4;
 const startTime = 2600;
+const presentation = 'https://canva.link/4dl0sva2ctsvu6k';
 /** The camera is inside the dot by this point, and the rest of the scroll brings up the content. */
 const cameraEnd = .78;
 const titleMiddle = { x: titleBounds.x + titleBounds.width / 2, y: titleBounds.y + titleBounds.height / 2 };
@@ -135,11 +136,11 @@ export function Hero({ model, startAtEnd, children }: {
           <path className="hero__outline" ref={outline} d={titlePath} />
         </svg>
         <div className="hero__caption">
-          <p>Read a curve from its first and second derivatives. Then erase all but the second derivative and integrate twice to get the curve back.</p>
           <div>
-            <span>AP Calculus AB/BC project</span>
             <button className="button button--primary button--large" type="button" onClick={start}>Start <Arrow direction="down" /></button>
+            <a className="button button--large" href={presentation} target="_blank" rel="noreferrer">View presentation <Arrow direction="upRight" /></a>
           </div>
+          <p>AP Calculus AB/BC project</p>
         </div>
       </div>
       <div className="hero__content">{children}</div>

@@ -10,8 +10,8 @@ const analysisOptions: [Analysis, string][] = [
 ];
 
 /** Kumo's segmented Tabs, except that pressing the selected tab clears it. */
-export function CurveNotes({ selected, onChange }: {
-  selected: Analysis | null; onChange: (value: Analysis | null) => void;
+export function CurveNotes({ shown, selected, onChange }: {
+  shown: boolean; selected: Analysis | null; onChange: (value: Analysis | null) => void;
 }) {
   const buttons = useRef(new Map<Analysis, HTMLButtonElement>());
   const [indicator, setIndicator] = useState<{ left: number; width: number } | null>(null);
@@ -22,7 +22,7 @@ export function CurveNotes({ selected, onChange }: {
   }, [selected]);
 
   return (
-    <div className="tabs" role="group" aria-label="Curve analysis">
+    <div className="tabs dock" data-shown={shown} role="group" aria-label="Curve analysis">
       {indicator && <span className="tabs__indicator" style={{ width: `${indicator.width}px`, translate: `${indicator.left}px 0` }} />}
       {analysisOptions.map(([id, label]) => (
         <button key={id} type="button" aria-pressed={selected === id}
@@ -51,11 +51,11 @@ export function fitMessage(model: FunctionModel, status: FitStatus, values: Cons
     : 'Closest match to your drawing';
 }
 
-export function Constants({ model, values, status, onClear }: {
-  model: FunctionModel; values: ConstantsPair; status: FitStatus; onClear: () => void;
+export function Constants({ shown, model, values, status, onClear }: {
+  shown: boolean; model: FunctionModel; values: ConstantsPair; status: FitStatus; onClear: () => void;
 }) {
   return (
-    <div className="layer-card fit" role="group" aria-label="Constants of integration">
+    <div className="layer-card dock fit" data-shown={shown} role="group" aria-label="Constants of integration">
       <p className="layer-card__secondary">{fitMessage(model, status, values)}</p>
       <div className="layer-card__primary">
         <div className="fit__values">
@@ -69,9 +69,10 @@ export function Constants({ model, values, status, onClear }: {
   );
 }
 
-export function Chapters({ model, position, index, onSelect }: {
+export function Chapters({ model, position, index, last, onSelect }: {
   model: FunctionModel;
-  position: number; index: number; onSelect: (index: number) => void;
+  /** The last chapter that is unlocked. */
+  position: number; index: number; last: number; onSelect: (index: number) => void;
 }) {
   return (
     <footer className="chapter-bar">
@@ -80,7 +81,7 @@ export function Chapters({ model, position, index, onSelect }: {
         <div className="chapter-bar__track" aria-hidden="true"><div style={{ transform: `scaleX(${position / timelineEnd})` }} /></div>
         {chapters.map((chapter, chapterIndex) => (
           <button key={chapter.id} title={storyText(chapter.title, model)} aria-label={storyText(chapter.title, model)} aria-current={index === chapterIndex ? 'step' : undefined}
-            type="button" onClick={() => onSelect(chapterIndex)}><span /></button>
+            type="button" disabled={chapterIndex > last} onClick={() => onSelect(chapterIndex)}><span /></button>
         ))}
       </nav>
     </footer>

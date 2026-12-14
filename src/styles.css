@@ -61,6 +61,7 @@ button:focus:not(:focus-visible) { outline: none; }
   line-height: 20px;
   white-space: nowrap;
   user-select: none;
+  text-decoration: none;
 }
 .button:hover:not(:disabled) { background: var(--tint); }
 .button:focus-visible, .tabs button:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--brand); }
@@ -118,14 +119,15 @@ button:focus:not(:focus-visible) { outline: none; }
   left: 50%;
   translate: -50% 0;
   display: flex;
-  align-items: start;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
-  gap: 24px 64px;
+  gap: 20px 64px;
   width: min(var(--title-width), 100% - 40px);
   opacity: var(--caption, 1);
 }
-.hero__caption p { max-width: 34em; color: var(--text-subtle); font-size: clamp(1rem, 1.25vw, 1.5rem); line-height: 1.5; text-wrap: pretty; }
-.hero__caption div { display: flex; flex: none; align-items: center; gap: 16px; color: var(--text-subtle); font-size: 14px; }
+.hero__caption p { color: var(--text-subtle); font-size: 14px; }
+.hero__caption div { display: flex; gap: 12px; }
 .hero:not([data-at='title']) .hero__caption { visibility: hidden; }
 .hero__content { position: relative; margin-top: calc((var(--screens) - 1) * 100svh); opacity: var(--content, 0); pointer-events: none; }
 .hero__content:focus-within, .hero[data-at='content'] .hero__content { pointer-events: auto; }
@@ -155,7 +157,6 @@ button:focus:not(:focus-visible) { outline: none; }
 .story .plot__tick, .story .plot-legend, .story .scroll-hint { animation: appear .45s ease-out both; }
 @keyframes appear { from { opacity: 0; } }
 
-.story-track { min-height: 1400svh; }
 .story {
   --dock-bottom: max(22px, calc(env(safe-area-inset-bottom) + 12px));
   position: sticky;
@@ -178,26 +179,24 @@ button:focus:not(:focus-visible) { outline: none; }
 }
 
 .story__layout, .plot { position: absolute; inset: 0; outline: none; }
-.plot { cursor: crosshair; touch-action: pan-y; }
-.plot[data-sketchable='true'] { touch-action: none; user-select: none; }
-.plot:focus-visible { outline: 1px solid var(--text-subtle); outline-offset: -2px; }
+.plot { touch-action: pan-y; }
+.plot[data-sketchable='true'] { cursor: crosshair; touch-action: none; user-select: none; }
 .plot__svg { display: block; width: 100%; height: 100%; }
 .plot__grid line { stroke: oklch(23% 0 0); stroke-width: 1; }
 .plot__grid .plot__axis { stroke: var(--text-subtle); stroke-width: 1.5; }
 .plot__tick { font: clamp(12px, .85vw, 18px) var(--mono); fill: var(--text-subtle); stroke: var(--canvas); stroke-width: 4; paint-order: stroke; }
-.plot__stroke { fill: none; stroke: var(--text); stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; opacity: .42; }
-.plot__stroke[data-drawing='true'] { stroke-width: 3; opacity: 1; }
+.plot__stroke { fill: none; stroke: var(--text); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; opacity: .2; }
+.plot__stroke[data-drawing='true'] { stroke-width: 2; opacity: .7; }
 .plot__curve, .plot__reference {
   fill: none;
   stroke-width: 3;
   stroke-linejoin: round;
   stroke-linecap: round;
 }
+.story .plot__curve { transition: opacity .3s ease-out; }
 .plot__highlight { stroke-width: 3.9; }
-.plot__reference { stroke: #fff9; stroke-width: 1.8; stroke-dasharray: 6 6; }
-.plot__sweep, .plot__trace line { stroke: #fff8; stroke-dasharray: 3 4; }
-.plot__trace line { stroke: #fff; stroke-width: 1.15; }
-.plot__point, .plot__trace circle, .plot__landmark circle { stroke: var(--canvas); stroke-width: 1.8; }
+.plot__reference { stroke: #fff; stroke-width: 1.5; stroke-dasharray: 4 7; opacity: .3; animation: appear .45s ease-out both; }
+.plot__point, .plot__landmark circle { stroke: var(--canvas); stroke-width: 1.8; }
 .plot__tangent { stroke: #f7f7f7; stroke-width: 1.8; stroke-dasharray: 5 4; }
 .plot__landmark text {
   fill: var(--text);
@@ -206,32 +205,17 @@ button:focus:not(:focus-visible) { outline: none; }
   paint-order: stroke;
   font: 600 14px 'Instrument Sans', sans-serif;
 }
-.plot__arrow { stroke: #fff; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; fill: none; }
-
 .plot__concavity-area { fill-opacity: .155; }
-.plot__trace[data-snapped='true'] line { stroke-width: 1.8; }
-.plot__landmark[data-snapped='true'] circle { stroke: #fff; stroke-width: 2.3; }
 
-.trace-coordinate {
-  position: absolute;
-  top: 5px;
-  translate: -50% 0;
-  padding: 3px 7px;
-  border-radius: 5px;
-  background: var(--control);
-  white-space: nowrap;
-  pointer-events: none;
-  font: 13px/1.2 var(--mono);
-}
 .plot-legend {
   position: absolute;
   top: clamp(21px, 5svh, 53px);
   left: clamp(23px, 4vw, 62px);
   display: grid;
   justify-items: start;
-  gap: 5px;
-  padding: 8px 10px;
-  margin: -8px -10px;
+  gap: 1px;
+  padding: 6px 8px;
+  margin: -6px -8px;
   pointer-events: none;
   border-radius: 8px;
   background: color-mix(in srgb, var(--canvas) 78%, transparent);
@@ -239,16 +223,17 @@ button:focus:not(:focus-visible) { outline: none; }
 .plot-legend__item {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 19px;
-  font-size: clamp(.875rem, 1.2vw, 1.5rem);
+  gap: 7px;
+  font-size: clamp(.75rem, .85vw, 1.125rem);
   white-space: nowrap;
+  overflow: hidden;
+  transition: opacity .3s ease-out;
 }
-.plot-legend__swatch { flex: none; width: 21px; border-top: 2px solid currentColor; border-radius: 2px; }
+.plot-legend__item[data-dimmed='true'] { opacity: .45; }
+.plot-legend__swatch { flex: none; width: 14px; border-top: 2px solid currentColor; border-radius: 2px; }
 .plot-legend__reference { color: var(--text-subtle); }
-.plot-legend__stroke { color: var(--text-subtle); font-size: 14px; }
 .plot-legend__reference .plot-legend__swatch { border: 0; height: 2px; background: repeating-linear-gradient(to right, currentColor 0 5px, transparent 5px 8px); }
-.plot-legend__key { display: flex; padding: 3px 0 0 27px; gap: 12px; color: #ff8292; font-size: 14px; }
+.plot-legend__key { display: flex; padding: 3px 0 0 21px; gap: 12px; color: #ff8292; font-size: 13px; }
 .plot-legend__key span + span { color: #62efb0; }
 
 .chapter-bar {
@@ -272,10 +257,12 @@ button:focus:not(:focus-visible) { outline: none; }
 .chapter-bar__nav button span { width: 5px; height: 5px; border-radius: 50%; background: var(--text-subtle); }
 .chapter-bar__nav button[aria-current] span { background: #fff; transform: scale(1.6); }
 
-/* Along the bottom: tabs or constants in the middle, one button in each corner. */
-.story-back, .story-next, .scroll-hint { position: absolute; z-index: 5; bottom: var(--dock-bottom); }
+/* Along the bottom: tabs or constants in the middle, a button in the right corner. Each slides up when its part of the story comes. */
+.dock { transition: opacity .25s ease-out, transform .4s cubic-bezier(.22, 1, .36, 1), visibility .25s; }
+.dock[data-shown='false'] { visibility: hidden; opacity: 0; transform: translateY(16px); }
+.story-next[data-shown='true'] { transition-delay: .09s; }
+.story-next, .scroll-hint { position: absolute; z-index: 5; bottom: var(--dock-bottom); }
 .story-close { position: absolute; z-index: 5; top: 32px; right: clamp(13px, 3.3vw, 43px); }
-.story-back { left: clamp(13px, 3.3vw, 43px); }
 .story-next, .scroll-hint { right: clamp(13px, 3.3vw, 43px); }
 
 .fit { position: absolute; z-index: 3; bottom: var(--dock-bottom); left: 50%; translate: -50% 0; width: 380px; max-width: calc(100% - 22px); }
@@ -303,8 +290,6 @@ button:focus:not(:focus-visible) { outline: none; }
   .tabs, .fit { bottom: calc(var(--dock-bottom) + 48px); }
 }
 @media (max-width: 860px) {
-  .hero__caption { flex-direction: column; gap: 28px; }
-  .hero__caption div { flex-direction: row-reverse; }
   .picker__cards { grid-template-columns: minmax(0, 1fr); }
   .card .layer-card__primary { flex-direction: row; align-items: center; }
   .card .mini-plot { flex: none; width: 42%; border: 0; border-right: 1px solid var(--hairline); }
@@ -314,13 +299,11 @@ button:focus:not(:focus-visible) { outline: none; }
   .story-close { top: 25px; }
   .doodle-button { top: 18px; left: auto; right: 61px; }
   .plot-legend { top: 82px; padding: 6px 7px; margin: -6px -7px; max-width: calc(100% - 40px); }
-  .plot-legend__item { gap: 6px; }
-  .plot-legend__swatch { width: 13px; }
   .fit__values { gap: 12px; font-size: 16px; }
 }
 @media (max-width: 360px) {
   .scroll-hint { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; transition-duration: .01ms !important; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; transition: none !important; }
 }
