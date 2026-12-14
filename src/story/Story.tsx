@@ -161,7 +161,7 @@ export function Story({ model, onRestart }: { model: FunctionModel; onRestart: (
           {chapter.id === 'constants' && status !== 'waiting' && status !== 'drawing' && ` ${fitMessage(model, status, values)}`}
         </p>
         {status !== 'drawing' && <DoodleButton active={doodle > 0} onClick={toggleDoodle} />}
-        <button className="button button--square story-close" type="button" aria-label="Close graph" title="Close graph" onClick={onRestart}><Close /></button>
+        <button className="button button--square story-close" type="button" aria-label="Close graph" onClick={onRestart}><Close /></button>
         <CurveNotes shown={chapter.id === 'notes' && !doodle} selected={analysis} onChange={setAnalysis} />
         <button className="button button--primary dock story-next" data-shown={chapter.id === 'notes' && !doodle} type="button" aria-label="Next: integrals"
           onClick={() => unlocked ? goToIntegrals() : setUnlocked(true)}>

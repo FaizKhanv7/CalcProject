@@ -29,7 +29,7 @@ export function CopyButton({ text, label }: { text: string; label: string }) {
   }, [copies]);
 
   return (
-    <button className="copy" type="button" data-copied={copies > 0} aria-label={copies ? 'Copied' : label} title={copies ? 'Copied' : label}
+    <button className="copy" type="button" data-copied={copies > 0} aria-label={copies ? 'Copied' : label}
       onClick={async () => { if (await copyText(text)) setCopies((count) => count + 1); }}>
       {copies ? <Check /> : <Copy />}
     </button>

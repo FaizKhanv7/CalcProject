@@ -154,6 +154,9 @@ export function Plot({ model, phase, progress, intro, c1, c2, analysis, doodle, 
     ]);
   }
 
+  // A label, not an SVG title, because browsers show titles as tooltips.
+  const plotLabel = `All curves share one coordinate plane centered at zero. X is ${model.xLabel(Math.round(xBounds[0] / model.xUnit))} to ${model.xLabel(Math.round(xBounds[1] / model.xUnit))}. Y is −${yMax} to ${yMax}.`;
+
   return (
     <div ref={panel} className="plot" role="region" aria-label="Coordinate graph"
       data-sketchable={sketchable}
@@ -165,8 +168,7 @@ export function Plot({ model, phase, progress, intro, c1, c2, analysis, doodle, 
       onPointerMove={(event) => { if (sketching && event.isPrimary) onSketch([...stroke, ...readStroke(event)], false); }}
       onPointerCancel={() => { if (sketching) onSketch(stroke, true); }}
       onPointerUp={(event) => { if (sketching && event.isPrimary) onSketch(stroke, true); }}>
-      <svg className="plot__svg" viewBox={`0 0 ${width} ${height}`} role="img" aria-labelledby="plot-title">
-        <title id="plot-title">All curves share one coordinate plane centered at zero.{` X is ${model.xLabel(Math.round(xBounds[0] / model.xUnit))} to ${model.xLabel(Math.round(xBounds[1] / model.xUnit))}. Y is −${yMax} to ${yMax}.`}</title>
+      <svg className="plot__svg" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={plotLabel}>
         <defs>
           <clipPath id="plot-frame"><rect x={left - 1} y={top} width={chartWidth + 2} height={chartHeight} /></clipPath>
           {shown.map((index) => {

@@ -81,7 +81,7 @@ export function Chapters({ model, position, index, last, onSelect }: {
       <nav className="chapter-bar__nav" aria-label="Story chapters">
         <div className="chapter-bar__track" aria-hidden="true"><div style={{ transform: `scaleX(${position / timelineEnd})` }} /></div>
         {chapters.map((chapter, chapterIndex) => (
-          <button key={chapter.id} title={storyText(chapter.title, model)} aria-label={storyText(chapter.title, model)} aria-current={index === chapterIndex ? 'step' : undefined}
+          <button key={chapter.id} aria-label={storyText(chapter.title, model)} aria-current={index === chapterIndex ? 'step' : undefined}
             type="button" disabled={chapterIndex > last} onClick={() => onSelect(chapterIndex)}><span /></button>
         ))}
       </nav>
