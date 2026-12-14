@@ -33,7 +33,7 @@ The three functions (the quintic, `x³ - 3x` and `sin x`) are in `src/math/funct
 
 **The doodle guy.** He sits at the bottom left. Draw sends him along every curve in the section you are in, starting from an empty graph. Scrolling sends him back to his corner. The code is in `src/story/Doodle.tsx`.
 
-**Finding C₁ and C₂.** In the last chapter you draw a curve and the site finds the closest one in the family F₂(x) = base(x) + C₁x + C₂. It subtracts the base from your drawing, which leaves C₁x + C₂, and fits a line to the result by linear regression. The slope of the line is C₁ and the intercept is C₂. The code is in `src/math/fit.ts` and runs in the browser.
+**Finding C₁ and C₂.** In the last chapter you draw a curve and the site finds the closest one in the family F₂(x) = base(x) + C₁x + C₂. It subtracts the base from your drawing, which leaves C₁x + C₂, and fits a line to the result by linear regression. The slope of the line is C₁ and the intercept is C₂. Distance is measured straight to the curve, so steep parts don't count for more, and stray marks such as a hook at the end are ignored. The code is in `src/math/fit.ts` and runs in the browser.
 
 ## Animation source videos
 

@@ -137,9 +137,9 @@ export function Story({ model, onRestart }: { model: FunctionModel; onRestart: (
       setStatus('drawing');
       return;
     }
-    const fitted = fitConstants(points, model.secondIntegral(0, 0), model.xBounds);
-    setStatus(fitted ? 'fitted' : 'short');
-    if (fitted) moveConstants(fitted);
+    const fit = fitConstants(points, model.secondIntegral(0, 0), model.xBounds, model.yMax, window.innerWidth / window.innerHeight);
+    setStatus(!fit ? 'short' : fit.alike ? 'fitted' : 'different');
+    if (fit) moveConstants(fit.constants);
     else setStroke([]);
   }
 
@@ -158,7 +158,7 @@ export function Story({ model, onRestart }: { model: FunctionModel; onRestart: (
         </div>
         <p className="sr-only" aria-live="polite">
           {[chapter.label, chapter.title, chapter.detail].map((text) => storyText(text, model)).join('. ')}
-          {chapter.id === 'constants' && (status === 'fitted' || status === 'short') && ` ${fitMessage(model, status, values)}`}
+          {chapter.id === 'constants' && status !== 'waiting' && status !== 'drawing' && ` ${fitMessage(model, status, values)}`}
         </p>
         {status !== 'drawing' && <DoodleButton active={doodle > 0} onClick={toggleDoodle} />}
         <button className="button button--square story-close" type="button" aria-label="Close graph" title="Close graph" onClick={onRestart}><Close /></button>

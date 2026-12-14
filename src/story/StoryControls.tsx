@@ -33,17 +33,18 @@ export function CurveNotes({ shown, selected, onChange }: {
   );
 }
 
-export type FitStatus = 'waiting' | 'drawing' | 'short' | 'fitted';
+export type FitStatus = 'waiting' | 'drawing' | 'short' | 'fitted' | 'different';
 export type ConstantsPair = readonly [number, number];
 
 /** Both constants are close enough that the two curves nearly overlap across the whole graph. */
 export function nearOriginal(model: FunctionModel, [c1, c2]: ConstantsPair) {
   const gap = Math.abs(c1 - model.constants[0].answer) * model.xBounds[1] + Math.abs(c2 - model.constants[1].answer);
-  return gap < model.yMax * .1;
+  return gap < model.yMax * .05;
 }
 
 export function fitMessage(model: FunctionModel, status: FitStatus, values: ConstantsPair) {
   if (status === 'short') return 'That was too short to fit. Draw a longer curve.';
+  if (status === 'different') return 'Your curve has another shape. This is the nearest fit.';
   if (status !== 'fitted') return 'Draw a curve and C₁ and C₂ change to match it.';
   const [c1, c2] = model.constants;
   return nearOriginal(model, values)

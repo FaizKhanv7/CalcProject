@@ -34,7 +34,7 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 html { scrollbar-width: thin; scrollbar-color: var(--interact) var(--canvas); }
-body { margin: 0; min-width: 280px; }
+body { margin: 0; min-width: 280px; -webkit-user-select: none; user-select: none; }
 h1, h2, p, figure { margin: 0; }
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -60,7 +60,6 @@ button:focus:not(:focus-visible) { outline: none; }
   font-weight: 500;
   line-height: 20px;
   white-space: nowrap;
-  user-select: none;
   text-decoration: none;
 }
 .button:hover:not(:disabled) { background: var(--tint); }
@@ -77,6 +76,10 @@ button:focus:not(:focus-visible) { outline: none; }
 }
 .button--primary:hover:not(:disabled) { --top: var(--edge); }
 .button--primary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.copy { display: grid; place-items: center; flex: none; width: 20px; height: 20px; margin-left: auto; padding: 0; border: 0; border-radius: 4px; color: var(--text-subtle); background: transparent; pointer-events: auto; }
+.copy:hover { background: color-mix(in oklab, currentColor 15%, transparent); }
+.copy:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--brand); }
+.copy[data-copied='true'] { color: var(--text); }
 .icon { flex: none; fill: currentColor; }
 
 .layer-card { display: flex; flex-direction: column; overflow: hidden; border-radius: 8px; background: var(--elevated); box-shadow: 0 0 0 1px var(--hairline); font-size: 14px; line-height: 1.5; }
@@ -180,7 +183,7 @@ button:focus:not(:focus-visible) { outline: none; }
 
 .story__layout, .plot { position: absolute; inset: 0; outline: none; }
 .plot { touch-action: pan-y; }
-.plot[data-sketchable='true'] { cursor: crosshair; touch-action: none; user-select: none; }
+.plot[data-sketchable='true'] { cursor: crosshair; touch-action: none; }
 .plot__svg { display: block; width: 100%; height: 100%; }
 .plot__grid line { stroke: oklch(23% 0 0); stroke-width: 1; }
 .plot__grid .plot__axis { stroke: var(--text-subtle); stroke-width: 1.5; }
@@ -212,7 +215,6 @@ button:focus:not(:focus-visible) { outline: none; }
   top: clamp(21px, 5svh, 53px);
   left: clamp(23px, 4vw, 62px);
   display: grid;
-  justify-items: start;
   gap: 1px;
   padding: 6px 8px;
   margin: -6px -8px;

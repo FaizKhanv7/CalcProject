@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { CopyButton } from '../components/CopyButton';
 import { Tex } from '../components/ui';
 import { visibleSpan, type Analysis } from '../math/curves';
 import type { Point } from '../math/fit';
 import type { FunctionModel } from '../math/functions';
 import { fmtShort, type Fn } from '../math/numeric';
+import { plainText } from '../math/polynomial';
 import { DoodleGuy, doodleCorner, doodlePlace, hasLeft, RestingDoodle, useDoodle, type Place } from './Doodle';
 import { smooth } from './motion';
 import { Grid, lerp, palette, scales, storyFrame, ticksFor } from './plane';
@@ -233,17 +235,19 @@ export function Plot({ model, phase, progress, intro, c1, c2, analysis, doodle, 
           ? <DoodleGuy place={doodleAt.current ?? doodlePlace(guide, project, corner)} scale={corner.scale} mode={guide.mode} frame={guide.frame} />
           : width > 0 && <RestingDoodle from={doodleAt.current} corner={corner} />}
       </svg>
-      <div className="plot-legend" ref={legend} aria-label="Functions and equations">
+      <div className="plot-legend" ref={legend} role="group" aria-label="Functions and equations" onPointerDown={(event) => event.stopPropagation()}>
         {order.map((index) => (
           <div key={index} className="plot-legend__item" data-dimmed={dimmed(index)}
             style={{ color: palette[index], ...(erased && index !== 2 && { opacity: 1 - erased, height: `${(1 - erased) * 1.7}em` }) }}>
             <span className="plot-legend__swatch" />
             <Tex>{series[index].formula}</Tex>
+            <CopyButton text={plainText(series[index].formula)} label={`Copy ${plainText(series[index].formula).split(' = ')[0]}`} />
           </div>
         ))}
         {reference && (
           <div className="plot-legend__item plot-legend__reference">
             <span className="plot-legend__swatch" />Original
+            <CopyButton text={plainText(equations.f)} label="Copy the original function" />
           </div>
         )}
         {intervals.length > 0 && <div className="plot-legend__key"><span>{overlay === 'concavity' ? 'Concave down' : 'Decreasing'}</span><span>{overlay === 'concavity' ? 'Concave up' : 'Increasing'}</span></div>}

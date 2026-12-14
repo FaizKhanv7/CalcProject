@@ -12,6 +12,11 @@ export function integral(coefficients: Polynomial, constant: number) {
   return [constant, ...coefficients.map((coefficient, index) => coefficient / (index + 1))];
 }
 
+/** LaTeX as plain text, such as f(x) = x^3 - 3x. Graphing calculators can read it. */
+export function plainText(equation: string) {
+  return equation.replace(/\\/g, '').replace(/[{}]/g, '').replace(/=/g, ' = ').replace(/(?<=\S)([+-])/g, ' $1 ').replace(/= +- +/g, '= -');
+}
+
 export function latex(coefficients: Polynomial) {
   return coefficients.reduceRight((terms, coefficient, exponent) => {
     if (!coefficient) return terms;
